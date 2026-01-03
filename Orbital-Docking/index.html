@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Orbital Docking (2D)</title>
+
+    <style>
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            background: #05070c;
+            color: #e8eefc;
+            font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        }
+
+        #c {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* Relative velocity widget */
+        #relBox {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            width: 160px;
+            height: 180px;
+            background: rgba(0, 0, 0, 0.55);
+            border: 1px solid #3f3f3f;
+            color: #9fef9f;
+            font-family: monospace;
+            font-size: 12px;
+            pointer-events: none;
+        }
+
+        #relTitle {
+            text-align: center;
+            padding: 4px 0;
+            border-bottom: 1px solid #2f2f2f;
+        }
+
+        #relStatus {
+            text-align: center;
+            padding-top: 4px;
+            color: #ffcc66;
+        }
+
+        #distBox {
+            position: absolute;
+            top: 204px;
+            right: 12px;
+            width: 160px;
+            height: 180px;
+            background: rgba(0, 0, 0, 0.55);
+            border: 1px solid #3f3f3f;
+            color: #ffcf9f;
+            font-family: monospace;
+            font-size: 12px;
+            pointer-events: none;
+        }
+
+        #distTitle {
+            text-align: center;
+            padding: 4px 0;
+            border-bottom: 1px solid #2f2f2f;
+        }
+
+        #distStatus {
+            text-align: center;
+            padding-top: 4px;
+            color: #ffaa66;
+        }
+
+        /* HUD */
+        .hud {
+            position: fixed;
+            left: 12px;
+            top: 12px;
+            max-width: 560px;
+            font-size: 13px;
+            line-height: 1.25;
+            color: #dfe8ff;
+            background: rgba(8, 12, 20, 0.55);
+            border: 1px solid rgba(160, 190, 255, 0.18);
+            border-radius: 12px;
+            padding: 10px 12px;
+            backdrop-filter: blur(6px);
+            z-index: 10;
+        }
+
+        .hint {
+            position: fixed;
+            left: 12px;
+            bottom: 12px;
+            font-size: 12px;
+            opacity: 0.86;
+            background: rgba(8, 12, 20, 0.45);
+            border: 1px solid rgba(160, 190, 255, 0.12);
+            border-radius: 12px;
+            padding: 10px 12px;
+            backdrop-filter: blur(6px);
+            z-index: 10;
+        }
+
+        /* Overlay screens */
+        .overlay {
+            position: fixed;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(8px);
+            z-index: 20;
+        }
+
+        .card {
+            width: min(560px, 92vw);
+            padding: 18px;
+            border-radius: 16px;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+        }
+
+        .card h1 {
+            margin: 0 0 8px 0;
+            font-size: 22px;
+        }
+
+        .card p {
+            margin: 6px 0;
+        }
+
+        .card button {
+            margin-top: 12px;
+            padding: 10px 14px;
+            border-radius: 12px;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        /* Win */
+        #win .card {
+            border: 1px solid rgba(160, 255, 190, 0.35);
+            background: rgba(8, 14, 10, 0.75);
+        }
+
+        #win button {
+            background: rgba(20, 40, 28, 0.75);
+            color: #eafff1;
+        }
+
+        /* Loss */
+        #loss .card {
+            border: 1px solid rgba(255, 120, 120, 0.45);
+            background: rgba(20, 8, 8, 0.8);
+        }
+
+        #loss button {
+            background: rgba(60, 20, 20, 0.85);
+            color: #ffecec;
+        }
+
+        /* Score Table */
+        .score-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 12px;
+            font-size: 14px;
+        }
+
+        .score-table th,
+        .score-table td {
+            padding: 6px 8px;
+            text-align: left;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .score-table th {
+            color: #a0c0ff;
+            font-weight: 600;
+        }
+
+        .score-table td:last-child {
+            text-align: right;
+            font-family: monospace;
+        }
+
+        .score-table .bad {
+            color: #ff8080;
+        }
+
+        .score-table .ok {
+            color: #ffe080;
+        }
+
+        .score-table .good {
+            color: #80ff80;
+        }
+    </style>
+</head>
+
+<body>
+
+    <canvas id="c"></canvas>
+
+    <div id="relBox">
+        <div id="relTitle">RELATIVE VELOCITY</div>
+        <canvas id="relVelCanvas" width="160" height="140"></canvas>
+        <div id="relStatus"></div>
+    </div>
+
+    <div id="distBox">
+        <div id="distTitle">RELATIVE DISTANCE</div>
+        <canvas id="relDistCanvas" width="160" height="140"></canvas>
+        <div id="distStatus"></div>
+    </div>
+
+    <div class="hud" id="hud"></div>
+
+    <div class="hint">
+        <b>Controls</b><br>
+        Rotate: <b>A/D</b> or <b>←/→</b><br>
+        Thrust: <b>W</b> / <b>↑</b> / <b>Space</b><br>
+        Time warp: <b>1..8</b><br>
+        Zoom: <b>Wheel</b> &nbsp; Reset: <b>R</b> &nbsp; Pause: <b>P</b>
+    </div>
+
+    <!-- WIN -->
+    <div class="overlay" id="win">
+        <div class="card">
+            <h1>Docking Success ✅</h1>
+            <p>You approached within <b>100 m</b> at safe relative velocity.</p>
+            <button id="restartWin">Restart</button>
+        </div>
+    </div>
+
+    <!-- LOSS -->
+    <div class="overlay" id="loss">
+        <div class="card">
+            <h1>Mission Failed ❌</h1>
+            <p id="lossReason"></p>
+            <button id="restartLoss">Restart</button>
+        </div>
+    </div>
+
+    <script type="module" src="main.js?v=1"></script>
+</body>
+
+</html>
